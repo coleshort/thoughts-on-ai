@@ -25,6 +25,7 @@ ctx.opts = { lemma: ctx.defaults.lemma, prefix: ctx.defaults.prefix, stop: ctx.d
 ctx.resetSelection();
 
 const $ = id => document.getElementById(id);
+const PHONE = document.documentElement.classList.contains('m');        // set in index.html
 const world = () => { const el = $('aiint-terrain'); return el && el.__w; };
 
 // ------------------------------------------------------------------------------------------------ data
@@ -81,6 +82,7 @@ async function onTrigger(k, v) {
   try {
     if (k === 'go') await travel(v);
     else if (k === 'top') { ctx.panel = { kind: 'top', ...(await c.top(String(v), ctx.opts, ctx.scopeSpec())) }; ctx.panelSeq++; renderMap(); }
+    else if (k === 'more') { ctx.panel = { kind: 'more', ...(await c.top(String(v.word), ctx.opts, ctx.scopeSpec(), 10, +v.offset || 0)) }; ctx.panelSeq++; renderMap(); }      // the next ten, as the list is scrolled
     else if (k === 'read') { ctx.panel = { kind: 'read', ...(await c.transcript(String(v))) }; ctx.panelSeq++; renderMap(); }
     else if (k === 'analyze') { ctx.sel.terms = String(v).trim(); openPage('analyze', { view: 'Interviews' }); }
     else if (k === 'nav') { if (v === 'cover') showCover(); else openPage(String(v)); }
@@ -93,6 +95,7 @@ async function onTrigger(k, v) {
   } catch (e) {
     console.error(e);
     oneShotError = say(e) || 'That did not work. Try again.';
+    if (k === 'more') { ctx.panel = { kind: 'more', word: String(v.word), offset: +v.offset || 0, top: [], more: false, failed: true }; ctx.panelSeq++; renderMap(); return; }
     if (k === 'top' || k === 'read') { ctx.panel = { kind: 'top', word: String(v), total: 0, top: [] }; ctx.panelSeq++; }
     renderMap();
   }
@@ -114,12 +117,13 @@ const PAGES = { analyze: ['Analyze', () => import('./pages/analyze.js')], ask: [
 function paintNav() {
   const bar = clear($('navbar'));
   bar.append(h('button', { class: 'btn ghost', onclick: closeSheet, title: 'Back to the landscape (your selection stays)' }, '← Map'));
-  for (const [k, [title]] of Object.entries(PAGES)) bar.append(h('button', { class: 'btn' + (ctx.page === k ? ' primary' : ''), onclick: () => { if (ctx.page !== k) openPage(k); } }, title));
+  for (const [k, [title]] of Object.entries(PAGES)) if (!(PHONE && (k === 'ask' || k === 'save'))) bar.append(h('button', { class: 'btn' + (ctx.page === k ? ' primary' : ''), onclick: () => { if (ctx.page !== k) openPage(k); } }, title));
   bar.append(h('span', { class: 'sp' }), h('button', { class: 'btn ghost', onclick: closeSheet, title: 'Close and return to the map' }, '✕'));
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let pageSeq = 0;
 async function openPage(name, arg) {
+  if (PHONE && (name === 'ask' || name === 'save')) name = 'analyze';      // phones: the map, Analyze and Settings
   if (!PAGES[name]) return;
   const sheet = $('sheet'), page = $('page'), seq = ++pageSeq, changing = sheet.classList.contains('on') && !sheet.classList.contains('closing');
   ctx.page = name; paintNav();

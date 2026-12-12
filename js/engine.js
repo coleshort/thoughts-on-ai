@@ -579,7 +579,8 @@ export class Corpus {
     return out;
   }
   // landscape.top_conversations: the interviews in scope that use a word (any of its forms) most often, with a sentence or two.
-  async top(word, opts, scopeSpec, k = 12) {
+  // The interviews that use a word most, k at a time: offset 0 gives the first k, offset k the next, and so on.
+  async top(word, opts, scopeSpec, k = 10, offset = 0) {
     const scope = this.scope(scopeSpec);
     let res, rxs;
     if (/[*?,;"()\/]|\s/.test(word)) {                          // not one plain word: match it the way Analyze does
@@ -591,15 +592,17 @@ export class Corpus {
       res = await this.match(word.toLowerCase(), mo, scope);
       rxs = [this.termRegex('word', word.toLowerCase(), mo)];
     }
-    const rows = []; for (let d = 0; d < this.n; d++) if (res.mask[d]) rows.push(d);
-    rows.sort((a, b) => res.counts[b] - res.counts[a] || (this.ids[a] < this.ids[b] ? -1 : 1));
-    const pick = rows.slice(0, k), texts = await this.text.texts(pick);
+    const rows = this.memo(`toprows:${word}|${opts.lemma ? 1 : 0}${opts.prefix ? 1 : 0}|${scope.key}`, () => {      // sorted once, then read page by page
+      const r = []; for (let d = 0; d < this.n; d++) if (res.mask[d]) r.push(d);
+      return r.sort((a, b) => res.counts[b] - res.counts[a] || (this.ids[a] < this.ids[b] ? -1 : 1));
+    });
+    const pick = rows.slice(offset, offset + k), texts = await this.text.texts(pick);
     const rx = new RegExp(rxs.map(r => `(?:${r})`).join('|') || '$^', 'i');
     const top = pick.map(d => {
       const sents = (texts.get(d) || '').split(SPLIT).filter(s => s && rx.test(s)).map(s => s.split(/\s+/).filter(Boolean).join(' '));
       return { id: this.ids[d], country: this.countries[this.country[d]], n: res.counts[d], chars: this.chars[d], ex: sents.slice(0, 2).map(s => s.slice(0, 300)) };
     });
-    return { word, total: res.n, top, rx: rxs };
+    return { word, total: res.n, top, rx: rxs, offset, more: offset + k < rows.length };
   }
   async transcript(id) {
     const row = this.rowOf.get(id);

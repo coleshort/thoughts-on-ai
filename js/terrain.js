@@ -155,6 +155,29 @@ function makeWorld(host) {
            -webkit-mask-image:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent);
            -webkit-mask-size:200% 100%;mask-size:200% 100%;animation:sweep 1.3s linear infinite}
     @keyframes sweep{from{-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-position:-100% 0;mask-position:-100% 0}}
+    /* ---- phones (.ov.m): the map fills the screen; a slim header, one row of words, the search bar, and a sheet that rises from the bottom */
+    .ov.m .top{left:12px;right:12px;top:calc(8px + env(safe-area-inset-top))}
+    .ov.m .leftcol{max-width:100%;width:100%;row-gap:8px}
+    .ov.m.home .menu{flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+    .ov.m .brand{gap:7px} .ov.m .brand svg{width:26px;height:24px} .ov.m .brand b{font-size:17px;white-space:nowrap}
+    .ov.m .nav button[data-nav="save"],.ov.m .stats,.ov.m .askb,.ov.m .exit,.ov.m .card,.ov.m .legend,.ov.m .pad,.ov.m .helpb,.ov.m .hint,.ov.m .ph .wide{display:none}
+    .ov.m .nav{margin-left:0;gap:5px} .ov.m .nav button{padding:6px 10px;font-size:12.5px}
+    .ov.m.home .title{margin-left:2px} .ov.m .title{font-size:12.5px} .ov.m .title b{font-size:21px;margin-bottom:1px}
+    .ov.m .shade.t{height:150px} .ov.m .shade.b{height:170px}
+    .ov.m .bottom{left:10px;right:10px;bottom:calc(30px + env(safe-area-inset-bottom));gap:7px}
+    .ov.m .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -10px;padding:0 10px}
+    .ov.m .chips::-webkit-scrollbar{display:none} .ov.m .chip{flex:0 0 auto;font-size:12.5px;padding:6px 11px}
+    .ov.m .bar{gap:8px;padding:7px 8px 7px 14px;border-radius:14px}
+    .ov.m .bar input{font-size:16px;min-width:0;flex:1 1 55%} .ov.m .modes{margin-left:0} .ov.m .gear{margin-left:auto}
+    .ov.m .credit{font-size:9.5px;opacity:.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ov.m .panel{top:auto;left:0;right:0;bottom:0;width:100%;height:56%;border-left:none;border-top:1px solid rgba(255,255,255,.12);border-radius:18px 18px 0 0;z-index:20;
+                 background:rgba(14,16,20,.93);transition:transform .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1)}
+    .ov.m .panel.wide{width:100%;height:88%}
+    .ov.m .panel.shut{transform:translateY(100%)}
+    .ov.m .tab{left:50%;top:-26px;transform:translateX(-50%);width:76px;height:26px;border-radius:12px 12px 0 0;border:1px solid rgba(255,255,255,.12);border-bottom:none;font-size:12px}
+    .ov.m .ph{padding:12px 16px 8px} .ov.m .ph .w{font-size:18px} .ov.m .pb{padding:10px 16px 40px;font-size:14.5px}
+    .ov.m .status{width:max-content;max-width:86vw} .ov.m .status.tip .ticks{display:none}
+    .ov.m .gearmenu{right:0;left:auto;max-width:86vw}
   </style>
   <div class="opening" role="dialog" aria-live="polite"><div class="ot">Opening Analyze</div><div class="os">The map waits behind it.</div><div class="ticks"></div><button class="ox">Cancel  <span style="opacity:.5">Esc</span></button></div>
   <div class="ov">
@@ -198,6 +221,8 @@ function makeWorld(host) {
   const $ = s => root.querySelector(s);
   const ov = $('.ov'), cv = $('canvas'), ctx = cv.getContext('2d'), card = $('.card'), status = $('.status'), chips = $('.chips'), input = $('input');
   const panel = $('.panel'), pb = $('.pb'), pw = $('.ph .w'), bottom = $('.bottom');
+  const M = document.documentElement.classList.contains('m');      // a phone: compact layout, touch only (the page sets the class)
+  if (M) { ov.classList.add('m'); $('.tab').textContent = '▴'; pw.textContent = 'Tap a word'; pb.innerHTML = '<div class="stat">Tap a word on the map to read the conversations that use it most.</div>'; }
   const W = { open: false, closing: false, mode: 'heat', peaks: [], byWord: {}, focus: null, cam: { tx: 0, tz: 0, dist: 6, yaw: 0.4, pitch: 0.3 },
               fly: null, pending: null, hover: null, pinned: null, labels: [], t: 0, idle: 0, cache: new Map(), cacheKey: '', closeSeq: null,
               panelSeq: -1, lastData: null, box: null, sentMid: 0.12 };
@@ -308,10 +333,14 @@ function makeWorld(host) {
     const lf = f.related.map(r => r.lift); W.liftLo = Math.max(0.05, Math.min(...lf)); W.liftHi = Math.max(...lf, W.liftLo * 1.05);
     input.value = f.term;
     const moved = W.shownFor && W.shownFor !== f.term;
-    if (moved) { W.panelLock = false; W.pinned = null; panel.classList.remove('wide'); }   // a new center: the old reading gives way
+    const kept = moved && W.keepFor && W.keepFor.toLowerCase() === f.term.toLowerCase();   // the word was double-clicked: its interviews stay in the panel
+    if (moved) { W.pinned = null; panel.classList.remove('wide'); if (!kept) { W.panelLock = false; W.top = null; } }   // otherwise the old reading gives way
+    W.keepFor = null;
     W.shownFor = f.term;
     index(); W.cache.clear(); legend(); renderChips(); setTitle();
-    if (moved) { hoverPanel(p); layoutBottom(); }                                          // the panel stays open or shut as it was, and now describes the new center
+    if (kept) { if (!(W.top && W.top.word.toLowerCase() === f.term.toLowerCase())) requestTop(f.term); }
+    else if (moved) hoverPanel(p);
+    if (moved) layoutBottom();                                          // the panel stays open or shut as it was, and now describes the new center
   }
 
   // ---------------------------------------------------------------- camera
@@ -451,10 +480,10 @@ function makeWorld(host) {
   // ---------------------------------------------------------------- panel (right)
   const f2 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
   function mark(text, word) { const rx = new RegExp('\\b(' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')\\b', 'gi'); return esc(text).replace(rx, '<mark>$1</mark>'); }
-  function showPanel(open) { panel.classList.toggle('shut', !open); $('.tab').textContent = open ? '›' : '‹'; layoutBottom(); }
+  function showPanel(open) { panel.classList.toggle('shut', !open); $('.tab').textContent = M ? (open ? '▾' : '▴') : (open ? '›' : '‹'); layoutBottom(); }
   // The panel opens by itself only until the visitor has shut it with the tab; after that, only the tab opens it.
   function offerPanel() { if (!W.userShut && panel.classList.contains('shut')) showPanel(true); }
-  function layoutBottom() { const shut = panel.classList.contains('shut'), rt = (shut ? 24 : panel.getBoundingClientRect().width + 24) + 'px'; bottom.style.right = rt; $('.top').style.right = shut ? '56px' : rt; }
+  function layoutBottom() { if (M) return; const shut = panel.classList.contains('shut'), rt = (shut ? 24 : panel.getBoundingClientRect().width + 24) + 'px'; bottom.style.right = rt; $('.top').style.right = shut ? '56px' : rt; }
   function shortTerm(t) {       // "hire, hiring, employee*, staff" reads as "hire +3" on the map; the title keeps the full list
     const parts = String(t).split(/\s*[,;]\s*|\s+OR\s+/).filter(Boolean);
     if (parts.length > 1) return `${parts[0]} +${parts.length - 1}`;
@@ -490,13 +519,40 @@ function makeWorld(host) {
     pb.querySelectorAll('[data-read]').forEach(a => a.addEventListener('click', () => { W.panelLock = true; pw.textContent = 'Interview ' + a.dataset.read; pb.innerHTML = '<div class="stat">Opening the interview …</div>'; trigger('read', a.dataset.read); }));
   }
   function requestTop(word) {
-    W.panelLock = true; offerPanel();
+    W.panelLock = true; offerPanel(); W.top = null;
     pw.textContent = word; pb.innerHTML = `<div class="stat">Finding the conversations that use “${esc(word)}” most …</div>`;
     trigger('top', word);
   }
+  // One interview in the list: its sentences with the word, and a link to read it in full.
+  function topItem(t, word) {
+    const el = document.createElement('div'); el.className = 'ex';
+    el.innerHTML = `${t.ex.map(s => '“' + mark(s, word) + '”').join('<br><br>')}<div class="who">${t.n}× · ${esc(t.country || '')} · interview ${esc(t.id)} <a data-read="${esc(t.id)}">read interview</a></div>`;
+    el.querySelector('[data-read]').addEventListener('click', () => { W.panelLock = true; W.top = null; pw.textContent = 'Interview ' + t.id; pb.innerHTML = '<div class="stat">Opening the interview …</div>'; trigger('read', t.id); });
+    return el;
+  }
+  function topFoot() {
+    const T = W.top, ft = pb.querySelector('.more'); if (!T || !ft) return;
+    ft.textContent = T.busy ? 'Loading more …' : T.more ? 'Scroll for more' : (T.loaded > 10 ? `All ${T.loaded.toLocaleString()} shown.` : '');
+  }
+  // The list grows ten interviews at a time as the reader nears its end.
+  function topMore() {
+    const T = W.top;
+    if (!T || !T.more || T.busy || panel.classList.contains('shut')) return;
+    if (pb.scrollTop + pb.clientHeight < pb.scrollHeight - 260) return;
+    T.busy = true; topFoot(); trigger('more', { word: T.word, offset: T.loaded });
+  }
+  pb.addEventListener('scroll', topMore, { passive: true });
   function renderPanel(d) {
     if (!d) return;
-    W.panelLock = true; offerPanel();
+    if (d.kind === 'more') {                                  // the next ten for the list on show
+      const T = W.top, list = pb.querySelector('.list');
+      if (!T || !list || d.word !== T.word || d.offset !== T.loaded) return;
+      d.top.forEach(t => list.appendChild(topItem(t, d.word)));
+      T.loaded += d.top.length; T.more = !!d.more && d.top.length > 0; T.busy = false; topFoot();
+      setTimeout(topMore, 60);
+      return;
+    }
+    W.panelLock = true; offerPanel(); W.top = null;
     if (d.kind === 'top' && !d.total) {
       pw.textContent = d.word;
       pb.innerHTML = `<div class="stat">No interview in this selection uses “${esc(d.word)}”.</div><div class="acts"><button data-a="free">Back to hovering</button></div>`;
@@ -505,18 +561,22 @@ function makeWorld(host) {
       pw.textContent = d.word;
       pb.innerHTML = `<div class="stat">${d.total.toLocaleString()} interviews use “${esc(d.word)}”. Listed from most mentions to fewest.</div>
         <div class="acts"><button class="pri" data-a="analyze">Read all ${d.total.toLocaleString()} on Analyze →</button><button data-a="go">Travel here</button><button data-a="free">Back to hovering</button></div>
-        ${d.top.map(t => `<div class="ex">${t.ex.map(s => '“' + mark(s, d.word) + '”').join('<br><br>')}<div class="who">${t.n}× · ${esc(t.country || '')} · interview ${esc(t.id)} <a data-read="${esc(t.id)}">read interview</a></div></div>`).join('')}`;
+        <div class="list"></div><div class="more stat" style="text-align:center;margin:14px 0 0"></div>`;
+      const list = pb.querySelector('.list'); d.top.forEach(t => list.appendChild(topItem(t, d.word)));
       wireActs(d.word);
-      const fr = pb.querySelector('[data-a=free]'); if (fr) fr.addEventListener('click', () => { W.panelLock = false; });
+      const fr = pb.querySelector('[data-a=free]'); if (fr) fr.addEventListener('click', () => { W.panelLock = false; W.top = null; });
+      W.top = { word: d.word, total: d.total, loaded: d.top.length, more: !!d.more, busy: false }; topFoot();
+      setTimeout(topMore, 400);                                // a tall panel may show the end of the first ten at once
     } else if (d.kind === 'read') {
       panel.classList.add('wide'); layoutBottom();
       const w = W.pinned ? W.pinned.word : (W.focus ? W.focus.term : '');
       pw.textContent = `Interview ${d.id}`;
-      pb.innerHTML = `<div class="stat">${esc(d.language || '')} · ${esc(d.country || '')} · ${d.turns.length} turns</div>
+      pb.innerHTML = `<div class="stat">${esc(d.country || '')} · ${d.turns.length} turns</div>
         <div class="acts"><button data-a="free">Back to hovering</button></div>` +
         d.turns.map(t => `<div class="turn ${t.r === 'user' ? 'user' : 'assistant'}"><div class="q">${t.r === 'user' ? 'Participant' : 'Interviewer'}${t.q >= 1 && t.q <= 9 ? ' · Q' + t.q : ''}</div>${w ? mark(t.t, w.replace(/\*$/, '')) : esc(t.t)}</div>`).join('');
       const fr = pb.querySelector('[data-a=free]'); if (fr) fr.addEventListener('click', () => { W.panelLock = false; panel.classList.remove('wide'); layoutBottom(); });
     }
+    if (M) pb.querySelectorAll('[data-a=free]').forEach(b => { if (d.kind === 'read') b.textContent = 'Close'; else b.remove(); });      // a phone has no hovering to go back to
     pb.scrollTop = 0;
   }
   $('.tab').addEventListener('click', () => { const opening = panel.classList.contains('shut'); W.userShut = !opening; showPanel(opening); });
@@ -612,7 +672,7 @@ function makeWorld(host) {
   function visit(p) {          // one click: go to the word and list the interviews that use it most
     W.pinned = p; flyTo(p.x, p.z, 3.4, 0.27); requestTop(p.word);
   }
-  function travel(p) { flyTo(p.x, p.z, 6, 0.3); if (!W.focus || W.focus.term !== p.word) request(p.word); }
+  function travel(p) { flyTo(p.x, p.z, 6, 0.3); if (!W.focus || W.focus.term !== p.word) { W.keepFor = p.word; request(p.word); } }
   function hit(mx, my) {     // the label under the pointer, or the nearest one within a few pixels (small labels are hard to hit)
     const ex = W.labels.slice().reverse().find(l => mx >= l.x0 && mx <= l.x1 && my >= l.y0 && my <= l.y1);
     if (ex) return ex;
@@ -678,14 +738,37 @@ function makeWorld(host) {
     let dr = ev.rotation - r0; r0 = ev.rotation;
     if (Math.abs(dr) > 0.15) { W.spin += -dr * Math.PI / 180 * 0.13; W.idle = W.t; W.fly = null; }   // gentle: about half the finger turn, eased
   });
-  let t2 = null;
-  cv.addEventListener('touchstart', ev => { if (ev.touches.length === 2) { const [a, b] = ev.touches; t2 = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), a: Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) }; } }, { passive: true });
-  cv.addEventListener('touchmove', ev => {
-    if (!t2 || ev.touches.length !== 2) return; ev.preventDefault();
-    const [a, b] = ev.touches, d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), an = Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX);
-    zoom(t2.d / d); W.spin += -(an - t2.a) * 0.09; t2 = { d, a: an };
+  // Touch: one finger turns the view, a tap selects a word, a second tap on it travels there; two fingers zoom and turn.
+  let t2 = null, t1 = null, lastTap = null;
+  cv.addEventListener('touchstart', ev => {
+    ev.preventDefault();                                   // the touch is handled here; no mouse events are made up from it
+    if (ev.touches.length === 2) { const [a, b] = ev.touches; drag = null; t1 = null; t2 = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), a: Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) }; }
+    else if (ev.touches.length === 1) { const t = ev.touches[0]; t1 = { x: t.clientX, y: t.clientY }; drag = { x: t.clientX, y: t.clientY, moved: 0, rot: true }; W.fly = null; W.idle = W.t; }
   }, { passive: false });
-  cv.addEventListener('touchend', () => { t2 = null; });
+  cv.addEventListener('touchmove', ev => {
+    ev.preventDefault();
+    if (t2 && ev.touches.length === 2) {
+      const [a, b] = ev.touches, d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), an = Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX);
+      zoom(t2.d / d); W.spin += -(an - t2.a) * 0.09; t2 = { d, a: an };
+    } else if (drag && ev.touches.length === 1) { const t = ev.touches[0]; t1 = { x: t.clientX, y: t.clientY }; onMove({ clientX: t.clientX, clientY: t.clientY }); }
+  }, { passive: false });
+  cv.addEventListener('touchend', ev => {
+    if (ev.touches.length) { t2 = null; drag = null; return; }
+    t2 = null;
+    const d = drag, pt = t1; drag = null; t1 = null;
+    if (!d || d.moved >= 8 || !pt || !W.open || W.bg) return;          // a drag, not a tap
+    const r = ov.getBoundingClientRect(), h = hit(pt.x - r.left, pt.y - r.top), now = performance.now();
+    if (!h) { lastTap = null; return; }
+    if (lastTap && lastTap.p === h.p && now - lastTap.t < 380) {       // second tap on the same word: it becomes the center
+      if (clickT) { clearTimeout(clickT); clickT = null; }
+      lastTap = null; if (!h.p.focus) { W.pinned = null; travel(h.p); }
+      return;
+    }
+    lastTap = { p: h.p, t: now };
+    if (clickT) clearTimeout(clickT);
+    clickT = setTimeout(() => { clickT = null; visit(h.p); }, 300);
+  });
+  cv.addEventListener('touchcancel', () => { t2 = null; drag = null; t1 = null; });
   // W A S D slide the map; the arrow keys (and Q / E) turn and tilt the view. Held keys ease in and out, frame by frame.
   const MOVE = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0] }, TURN = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], q: [1, 0], e: [-1, 0] };
   W.keys = new Set(); W.vel = [0, 0, 0, 0];
@@ -851,7 +934,12 @@ function makeWorld(host) {
       if (W.open && W.focusPeak) flyTo(W.focusPeak.x, W.focusPeak.z, 6, 0.3);
     }
     if (d.panel && d.panel_seq !== W.panelSeq) { W.panelSeq = d.panel_seq; renderPanel(d.panel); }
-    if (W.home && d.globe && d.focus && !W.bg) setTimeout(() => { if (W.open && !W.bg && W.focus) W.tourFirst(); }, 2600);
+    if (W.home && d.globe && d.focus && !W.bg && !M) setTimeout(() => { if (W.open && !W.bg && W.focus) W.tourFirst(); }, 2600);
+    if (M && W.home && d.globe && d.focus && !W.bg && !W.tipped) {      // on a phone, one short line in place of the tour
+      W.tipped = true;
+      setTimeout(() => { if (!W.open || W.bg || W.pending) return; status.classList.add('tip', 'on'); status.querySelector('.msg').textContent = 'Drag to turn · pinch to zoom · tap a word';
+        setTimeout(() => { status.classList.remove('tip'); if (!W.pending) status.classList.remove('on'); }, 3800); }, 1500);
+    }
     const navigating = W.navAt && performance.now() - W.navAt < 15000;   // a page is on its way: stay faded
     if (W.home && d.globe && !navigating) foreground();
     if (!d.globe && W.open && d.home) { status.querySelector('.msg').textContent = 'Loading the landscape …'; status.classList.add('on'); }
@@ -903,5 +991,6 @@ function makeWorld(host) {
     if (Date.now() - last > 14 * 864e5 && !tourEl.classList.contains('on')) tourStart();
   };
   legend(); paintOpts();
-  return { update, open, close, background, foreground, takeCancel, isBehind, hide };
+  return { cam: () => W.cam, labels: () => W.labels,      // for the tests
+    update, open, close, background, foreground, takeCancel, isBehind, hide };
 }

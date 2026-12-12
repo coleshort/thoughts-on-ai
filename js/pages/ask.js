@@ -6,7 +6,7 @@ import { csvRow } from '../zip.js';
 
 const PROVIDERS = { anthropic: ['Anthropic Claude', 'anthropic', 'https://api.anthropic.com'], openai: ['OpenAI GPT', 'openai', 'https://api.openai.com/v1'],
   gemini: ['Google Gemini', 'openai', 'https://generativelanguage.googleapis.com/v1beta/openai'], xai: ['xAI Grok', 'openai', 'https://api.x.ai/v1'],
-  ollama: ['Ollama', 'ollama', 'http://localhost:11434'], other: ['Other (enter its address)', 'openai', ''] };
+  ollama: ['Ollama', 'ollama', 'http://localhost:11434'], other: ['Other', 'openai', ''] };
 const NOT_CHAT = ['embed', 'tts', 'whisper', 'dall-e', 'image', 'imagen', 'veo', 'moderation', 'audio', 'realtime', 'aqa', 'rerank'];
 const SYSTEM = 'You help a social scientist read interviews about how people live and work with AI. Use only the interviews given. Cite interview ids in square brackets for every claim. Only if nothing at all bears on the question, say so. Do not guess who a participant is.';
 const BUDGET = { anthropic: 520000, openai: 360000, ollama: 110000 }, RATE = { anthropic: 0.9, openai: 0.9, ollama: 9.0 }, MAX_ONE = 12000, MIN_ONE = 900;
@@ -89,15 +89,15 @@ export async function render(root, ctx) {
     conn.append(head);
     if (!P.open) return;
     const setBrand = b => { L.brand = b; L.connected = false; L.models = []; L.model = ''; paintConn(); paintForm(); };
-    if (L.brand !== 'ollama') P.cloud = L.brand;                       // the service last chosen under "Another provider"
-    const kind = segmented([['ollama', 'Ollama'], ['cloud', 'Another provider']], L.brand === 'ollama' ? 'ollama' : 'cloud', v => setBrand(v === 'ollama' ? 'ollama' : (P.cloud || 'anthropic')));
-    const brand = h('select', { class: 'inp', onchange: () => setBrand(brand.value) }, ...Object.entries(PROVIDERS).filter(([k]) => k !== 'ollama').map(([k, v]) => h('option', { value: k, selected: k === L.brand }, v[0])));
+    if (L.brand !== 'ollama' && L.brand !== 'other') L.brand = 'other';
+    const kind = segmented([['ollama', 'Ollama'], ['other', 'Other']], L.brand, v => setBrand(v));
     const key = h('input', { class: 'inp', type: 'password', value: L.key, autocomplete: 'off', placeholder: 'Shown as dots; kept in memory for this tab only' });
-    const addr = h('input', { class: 'inp', type: 'text', value: L.base || '', placeholder: 'https://…/v1' });
+    const addr = h('input', { class: 'inp', type: 'text', value: L.brand === 'other' ? (L.addr || '') : '', placeholder: 'e.g. https://api.openai.com/v1', spellcheck: false });
     const msg = h('div', { class: 'note' });
     const connect = async () => {
-      const [label, proto, def] = PROVIDERS[L.brand];
-      L.key = key.value.trim(); const base = L.brand === 'other' ? addr.value.trim() : def;
+      let [label, proto, def] = PROVIDERS[L.brand];
+      L.key = key.value.trim(); let base = L.brand === 'other' ? addr.value.trim().replace(/\/+$/, '') : def;
+      if (L.brand === 'other') { L.addr = base; if (/anthropic\.com/i.test(base)) { proto = 'anthropic'; base = base.replace(/\/v1$/, ''); } }      // the address tells which kind of API it is
       if (L.brand === 'other' && !base) { msg.textContent = 'Enter the provider’s address.'; return; }
       msg.textContent = 'Connecting …';
       try {
@@ -117,7 +117,6 @@ export async function render(root, ctx) {
     };
     conn.append(h('div', { class: 'box' },
       h('div', { class: 'row' }, h('div', {}, h('label', { class: 'fld' }, 'Connect an LLM'), kind),
-        L.brand !== 'ollama' ? h('div', { style: { width: '240px' } }, h('label', { class: 'fld' }, 'Provider'), brand) : null,
         L.brand !== 'ollama' ? h('div', { class: 'grow' }, h('label', { class: 'fld' }, 'API key'), key) : null,
         L.brand === 'other' ? h('div', { class: 'grow' }, h('label', { class: 'fld' }, 'Address of the provider’s API'), addr) : null,
         h('button', { class: 'btn primary', onclick: connect }, 'Connect')),

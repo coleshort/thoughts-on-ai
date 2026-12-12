@@ -164,3 +164,19 @@ mark.q { background: rgba(210, 180, 124, .5); }
 
 .qa-wrap { position: relative; } .qa-wrap textarea { padding-right: 48px; display: block; }
 .tabkey { position: absolute; right: 10px; top: 9px; cursor: pointer; font-size: 1rem; line-height: 1.35; padding: 0 7px; user-select: none; } .tabkey:hover { color: var(--ink); border-color: #5a616a; }
+
+/* phones only (class "m" is set in index.html) */
+html.m { font-size: 16px; }
+html.m #sheet { padding: 8px 6px 40px; }
+html.m .glass { padding: 10px 14px 24px; border-radius: 16px; min-height: calc(100vh - 48px); min-height: calc(100dvh - 48px); }
+html.m .nav { gap: 6px; flex-wrap: nowrap; margin: 2px 0 10px; }
+html.m .nav .btn { min-width: 0; padding: .42rem .72rem; font-size: .88rem; }
+html.m .nav .btn.ghost { padding: .42rem .4rem; }
+html.m h1 { font-size: 1.55rem; }
+html.m .inp, html.m textarea.inp, html.m select.inp { font-size: 16px; }
+html.m .seg button { padding: .38rem .62rem; }
+html.m .metrics { grid-template-columns: 1fr; gap: 8px; }
+html.m .box { padding: 12px; }
+html.m .modal-back { padding: 6px; } html.m .modal { max-height: 94vh; }
+html.m #cover .cite { font-size: .72rem; line-height: 1.7; bottom: 12px; }
+html.m .dots-wrap canvas { height: 420px; }
