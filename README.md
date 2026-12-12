@@ -1,13 +1,13 @@
 # Thoughts on AI
 
-An explorer for public interviews about AI. It runs entirely in the browser: open the page, press **Explore**.
+This is an explorer for public interviews about AI. It runs in your browser.
 
-- **Map**: every word people used, as a landscape. Type a term to see the words most tied to it and read the interviews.
+- **Map**: An interactive landscape representing words spoken by interviewees. Type in terms (AND | OR permitted) to see associated words.
 - **Analyze**: compare the interviews that mention your terms with those that do not (words, sentiment, answers, measures).
-- **Ask**: put a question to a language model you connect; every quote is checked against the interview.
-- **Save**: download matching interviews with full transcripts (Excel or CSV).
+- **Ask**: connect an LLM to query over the data.
+- **Save**: download matching interviews with full transcripts.
 
-The site covers the English-language transcripts: 93,372 interviews.
+The site covers the 93,372 English-language interview transcripts provided by Handa et al. (2026), credited below.
 
 ## Run it on your own computer
 
