@@ -39,7 +39,7 @@ export async function render(root, ctx) {
     `Saved: ${new Date().toISOString().slice(0, 19).replace('T', ' ')} UTC`,
     `Interviews: ${n.toLocaleString('en-US')} of the ${c.n.toLocaleString('en-US')} English-language interviews`,
     `Keyword: ${P.keyword || '(none: every interview in scope)'}`,
-    `Matching: lemmas ${ctx.opts.lemma ? 'on' : 'off'}, word beginnings ${ctx.opts.prefix ? 'on' : 'off'}; sensitive interviews ${ctx.sel.cw === 'hide' ? 'left out' : 'included'}${ctx.sel.countries.length ? '; countries: ' + ctx.sel.countries.join(', ') : ''}${ctx.sel.ids.length ? '; limited to ' + ctx.sel.ids.length + ' picked interviews' : ''}`, '',
+    `Matching: lemmas ${ctx.opts.lemma ? 'on' : 'off'}, wildcards ${ctx.opts.prefix ? 'on' : 'off'}; sensitive interviews ${ctx.sel.cw === 'hide' ? 'left out' : 'included'}${ctx.sel.countries.length ? '; countries: ' + ctx.sel.countries.join(', ') : ''}${ctx.sel.ids.length ? '; limited to ' + ctx.sel.ids.length + ' picked interviews' : ''}`, '',
     'HOW TO USE',
     'interviews: one row per interview (id, language, country, number of turns, length, content-warning flag).',
     'turns: the full transcript, one row per turn. role is participant or interviewer; question is the interview question the turn belongs to (1 to 9), opening or closing.',
@@ -90,13 +90,15 @@ export async function render(root, ctx) {
     busy = false; paint();
   }
 
+  const noteText = () => `Zip file contains: ${P.format === 'xlsx' ? 'Excel file' : 'CSV files'} with relevant interview transcripts and a README with the source and license.`;
+  const note = h('p', { class: 'note' }, noteText());
   root.append(h('h1', {}, 'Save'), h('p', { class: 'subtle' }, 'Download the interviews that match a keyword, with their full transcripts.'),
     h('div', { class: 'box' },
       h('div', { class: 'row' }, h('div', { class: 'grow' }, h('label', { class: 'fld' }, 'Keyword'), kw), h('button', { class: 'btn', onclick: recount }, 'Count')),
       count,
       h('label', { class: 'fld', style: { marginTop: '10px' } }, 'Format'),
-      segmented([['xlsx', 'Excel (.xlsx)'], ['csv', 'CSV, for Stata, R and Python']], P.format, v => { P.format = v; }),
+      segmented([['xlsx', 'Excel'], ['csv', 'CSV']], P.format, v => { P.format = v; note.textContent = noteText(); }),
       h('div', { style: { marginTop: '14px' } }, act), prog,
-      h('p', { class: 'note' }, 'One zip: the interviews, their full transcripts and a README with the source and license. Countries and the sensitive switch follow Analyze. CSV opens in Stata, R and Python.')));
+      note));
   recount();
 }

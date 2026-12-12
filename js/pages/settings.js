@@ -29,7 +29,7 @@ function help(el, ctx) {
 <li><code>founder AND hire*</code> — both must appear. <code>OR</code> and <code>NOT</code> also work, with parentheses.</li>
 <li><code>entrepreneur*</code> — a star matches any ending. <code>wom*n</code> and <code>analy?e</code> match letters inside a word.</li>
 <li><code>"small business"</code> — an exact phrase. A typed term with a space is read as a phrase.</li>
-<li>With <b>Lemmas</b> on, a word matches all its forms (go, went, going). With <b>Word beginnings</b> on, a word of four letters or more also matches longer words that start with it.</li>
+<li>With <b>Lemmas</b> on, a word matches all its forms (go, went, going). With <b>Wildcards</b> on, a word of four letters or more also matches longer words that start with it.</li>
 <li>Phrases are checked against the interview text, so the first phrase search reads many interviews and takes longer.</li>
 </ul>
 <h2>Analyze</h2>
@@ -59,8 +59,8 @@ function defaults(el, ctx) {
   el.append(h('p', { class: 'subtle' }, 'What the app starts with in this browser.'),
     h('div', { class: 'box', style: { display: 'grid', gap: '14px', maxWidth: '640px' } },
       h('div', {}, h('label', { class: 'fld' }, 'Starting term on the map'), start),
-      toggle('Lemmas: count all forms of a word as one', d.lemma, v => { d.lemma = v; }),
-      toggle('Word beginnings: a typed word also matches longer words that begin with it', d.prefix, v => { d.prefix = v; }),
+      toggle('Lemmas: count all forms of a word as one (e.g., went, goes and going count as go)', d.lemma, v => { d.lemma = v; }),
+      toggle('Wildcards: a typed word also matches longer words that begin with it (e.g., found also finds founder)', d.prefix, v => { d.prefix = v; }),
       toggle('Count stopwords such as the, and, it', d.stop, v => { d.stop = v; }),
       toggle('Hide interviews that carry a content warning', d.cw === 'hide', v => { d.cw = v ? 'hide' : 'show'; }),
       h('div', { class: 'row' },

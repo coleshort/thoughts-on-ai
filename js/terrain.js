@@ -178,7 +178,7 @@ function makeWorld(host) {
         <div class="gear"><button title="How words are counted and matched">⚙</button>
           <div class="gearmenu glass">
             <label data-o="lemma"><span>Lemmas<small>Count all forms of a word as one: went → go</small></span><i class="sw"></i></label>
-            <label data-o="prefix"><span>Word beginnings<small>A typed word also matches longer words: found → founder</small></span><i class="sw"></i></label>
+            <label data-o="prefix"><span>Wildcards<small>A typed word also matches longer words: found → founder</small></span><i class="sw"></i></label>
             <label data-o="stop"><span>Stopwords<small>Count words such as the, and, it</small></span><i class="sw"></i></label>
             <label data-l="thick"><span>Line width shows strength<small>Thicker line: the word is more tied to your term</small></span><i class="sw"></i></label>
             <label data-l="tone"><span>Line color shows tone<small>Green: sentences with the word sound positive; red: negative</small></span><i class="sw"></i></label>
@@ -462,9 +462,10 @@ function makeWorld(host) {
   }
   function statLine(p) {
     const f = W.focus, r = W.relInfo && W.relInfo[p.word];
-    const tone = v => (v === null || v === undefined) ? '' : ` Sentences with it sound ${v - W.sentMid > 0.05 ? 'more positive than usual' : v - W.sentMid < -0.05 ? 'more negative than usual' : 'about average'} (tone ${f2(v)}, on a scale from −1 to +1).`;
-    if (p.focus && f) return `Your term. <b>${f.n.toLocaleString()}</b> of ${f.n_all.toLocaleString()} interviews mention it (${(100 * f.share).toFixed(1)}%).` + tone(f.sent);
-    if (r) return `<b>${(100 * r.share).toFixed(0)}%</b> of the interviews that mention your term also use this word. Among all other interviews, ${(100 * r.share_else).toFixed(1)}% do. The word is <b>${r.lift.toFixed(1)} times as common</b> alongside your term (the first share divided by the second).` + tone(r.sent);
+    // "more" or "less" positive is said only when the difference from the usual tone is statistically significant (5% level)
+    const tone = (v, sig) => (v === null || v === undefined) ? '' : ` Sentences with it sound ${sig > 0 ? 'more positive than usual' : sig < 0 ? 'more negative than usual' : 'about as positive as usual'} (tone ${f2(v)}, on a scale from −1 to +1).`;
+    if (p.focus && f) return `Your term. <b>${f.n.toLocaleString()}</b> of ${f.n_all.toLocaleString()} interviews mention it (${(100 * f.share).toFixed(1)}%).` + tone(f.sent, f.sent_sig);
+    if (r) return `<b>${(100 * r.share).toFixed(0)}%</b> of the interviews that mention your term also use this word. Among all other interviews, ${(100 * r.share_else).toFixed(1)}% do. The word is <b>${r.lift.toFixed(1)} times as common</b> alongside your term (the first share divided by the second).` + tone(r.sent, r.sent_sig);
     const base = `${p.n.toLocaleString()} interviews use this word` + (p.share !== null && p.share !== undefined ? ` (${(100 * p.share).toFixed(1)}%).` : '.');
     if (f) { const h = f.heat[p.word] || 0; return base + ` Its tie to your term is ${h > 0.66 ? 'strong' : h > 0.33 ? 'moderate' : h > 0.05 ? 'weak' : 'negligible'}: color shows how much more common the word is in interviews that mention your term.`; }
     return base;
@@ -543,7 +544,7 @@ function makeWorld(host) {
     if (W.editing) return;                   // never rewrite the title under the caret
     const f = W.focus, t = $('.title');
     if (!f) t.innerHTML = `<b>The landscape of the interviews</b>${W.n_all ? W.n_all.toLocaleString() + ' interviews · ' : ''}every peak is a word; taller peaks are used by more people; neighbors are used together`;
-    else t.innerHTML = `<b>${esc(f.term)}</b>${f.n.toLocaleString()} of ${f.n_all.toLocaleString()} ${f.scope_note ? esc(f.scope_note) : 'interviews'} mention it · its ten most strongly tied words are labeled, with the share of those interviews that use each`;
+    else t.innerHTML = `<b>${esc(f.term)}</b>Mentioned in ${f.n.toLocaleString()} interviews`;
     wireTitle(t.querySelector('b'));
   }
   // The term in the title is text you can edit in place: one click puts a caret in it; Enter travels, Esc puts it back.

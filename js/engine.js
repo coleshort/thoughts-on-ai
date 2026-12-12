@@ -482,23 +482,41 @@ export class Corpus {
   // ---------------------------------------------------------------- sentence tone
   // For sentences whose interview is in `mask`: per word, how many sampled sentences use it and the sum of their scores.
   sentStats(view, mask) {
-    const sum = new Float64Array(view.nCols), cnt = new Uint32Array(view.nCols), stamp = new Int32Array(view.nCols).fill(-1), col = view.col, p = this.sPtr, t = this.sTok;
+    const sum = new Float64Array(view.nCols), sq = new Float64Array(view.nCols), cnt = new Uint32Array(view.nCols), stamp = new Int32Array(view.nCols).fill(-1), col = view.col, p = this.sPtr, t = this.sTok;
     for (let s = 0; s < this.nS; s++) {
       if (!mask[this.sDoc[s]]) continue;
       const v = this.sComp[s] / 10000;
-      for (let k = p[s], e = p[s + 1]; k < e; k++) { const c = col[t[k]]; if (c >= 0 && stamp[c] !== s) { stamp[c] = s; sum[c] += v; cnt[c]++; } }
+      for (let k = p[s], e = p[s + 1]; k < e; k++) { const c = col[t[k]]; if (c >= 0 && stamp[c] !== s) { stamp[c] = s; sum[c] += v; sq[c] += v * v; cnt[c]++; } }
     }
-    return { sum, cnt };
+    return { sum, sq, cnt };
+  }
+  // The usual tone: every sampled sentence of the interviews in scope (mean, variance, count).
+  sentBase(scope) {
+    return this.memo('sbase:' + scope.key, () => {
+      let n = 0, sum = 0, sq = 0;
+      for (let s = 0; s < this.nS; s++) { if (!scope.mask[this.sDoc[s]]) continue; const v = this.sComp[s] / 10000; n++; sum += v; sq += v * v; }
+      const mean = n ? sum / n : 0;
+      return { n, mean, varc: n > 1 ? (sq - n * mean * mean) / (n - 1) : 0 };
+    });
+  }
+  // +1 or −1 when a group of sentences (count, sum, sum of squares) differs from the usual tone at the 5% level
+  // (two-sided test of two means with unequal variances); 0 when it does not.
+  sentSig(n, sum, sq, base) {
+    if (n < 8 || base.n < 8) return 0;
+    const m = sum / n, v = Math.max(0, (sq - n * m * m) / (n - 1)), se = Math.sqrt(v / n + base.varc / base.n);
+    if (!(se > 0)) return 0;
+    const z = (m - base.mean) / se;
+    return z > 1.96 ? 1 : z < -1.96 ? -1 : 0;
   }
   sentMeanAny(view, cols, mask, minN = 8) {                   // SentIndex.mean_for with several columns
     if (!cols.length) return [null, 0];
     const want = new Uint8Array(view.nCols); for (const c of cols) want[c] = 1;
-    const col = view.col, p = this.sPtr, t = this.sTok; let n = 0, sum = 0;
+    const col = view.col, p = this.sPtr, t = this.sTok; let n = 0, sum = 0, sq = 0;
     for (let s = 0; s < this.nS; s++) {
       if (mask && !mask[this.sDoc[s]]) continue;
-      for (let k = p[s], e = p[s + 1]; k < e; k++) { const c = col[t[k]]; if (c >= 0 && want[c]) { n++; sum += this.sComp[s] / 10000; break; } }
+      for (let k = p[s], e = p[s + 1]; k < e; k++) { const c = col[t[k]]; if (c >= 0 && want[c]) { const v = this.sComp[s] / 10000; n++; sum += v; sq += v * v; break; } }
     }
-    return [n >= minN ? sum / n : null, n];
+    return [n >= minN ? sum / n : null, n, sum, sq];
   }
 
   // ---------------------------------------------------------------- the map
@@ -527,10 +545,10 @@ export class Corpus {
       const c = view.byName.get(g.w);
       if (c !== undefined && st.cnt[c] >= 10) sent_map[g.w] = r3(st.sum[c] / st.cnt[c]);
     }
-    const [s0, n0] = this.sentMeanAny(view, cols, scope.mask);
+    const [s0, n0, sum0, sq0] = this.sentMeanAny(view, cols, scope.mask), base = this.sentBase(scope);
     const related = rel.map(r => ({ w: r.term, n: r.with_seed, share: r4(r.share), share_else: r4(r.share_else), lift: r3(r.lift),
-      sent: st.cnt[r.col] >= 8 ? r3(st.sum[r.col] / st.cnt[r.col]) : null, sent_n: st.cnt[r.col] }));
-    return { term, n: focal.n, n_all: scope.n, share: focal.n / Math.max(1, scope.n), sent: s0, sent_n: n0, words: exclude, related, heat, sent_map,
+      sent: st.cnt[r.col] >= 8 ? r3(st.sum[r.col] / st.cnt[r.col]) : null, sent_n: st.cnt[r.col], sent_sig: this.sentSig(st.cnt[r.col], st.sum[r.col], st.sq[r.col], base) }));
+    return { term, n: focal.n, n_all: scope.n, share: focal.n / Math.max(1, scope.n), sent: s0, sent_n: n0, sent_sig: this.sentSig(n0, sum0, sq0, base), words: exclude, related, heat, sent_map,
       excerpts: {}, matched: exclude.slice(0, 12), scope_note: this.scopeNote(scopeSpec), q, focalKey: focal.key };
   }
   scopeNote(spec) {

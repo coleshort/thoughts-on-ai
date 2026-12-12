@@ -41,7 +41,7 @@ export async function render(root, ctx, arg) {
       pop = h('div', { class: 'pop', style: { width: '360px' } },
         h('div', { style: { display: 'grid', gap: '10px' } },
           toggle('Lemmas', ctx.opts.lemma, set('lemma')), h('div', { class: 'note' }, 'Count all forms of a word as one: went, goes and going become go.'),
-          toggle('Word beginnings', ctx.opts.prefix, set('prefix')), h('div', { class: 'note' }, 'A typed word also matches longer words that begin with it: found also finds founder.'),
+          toggle('Wildcards', ctx.opts.prefix, set('prefix')), h('div', { class: 'note' }, 'A typed word also matches longer words that begin with it: found also finds founder.'),
           toggle('Stopwords', ctx.opts.stop, set('stop')), h('div', { class: 'note' }, 'Count words such as the, and, it.')));
       wrap.append(pop); document.addEventListener('mousedown', out, true);
     } }, 'Text ▾'));
