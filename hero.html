@@ -1,0 +1,140 @@
+<!doctype html><html><head><style>
+      html,body{margin:0;padding:0;background:#0b0d10;overflow:hidden}
+      .wrap{position:relative;height:100vh;border-radius:0px;overflow:hidden}
+      canvas{position:absolute;inset:0;width:100%;height:100%}
+      .sub{position:absolute;left:0;right:0;top:38vh;text-shadow:0 1px 8px #000;text-align:center;font:400 18px "Iowan Old Style",Palatino,Georgia,serif;color:rgba(232,228,220,.72);letter-spacing:.02em;
+            opacity:0;animation:fade 1.6s ease .9s forwards;pointer-events:none;transition:opacity .4s ease}
+      @keyframes fade{to{opacity:1}}
+      .enter{position:absolute;right:16px;bottom:14px;display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;cursor:pointer;
+              font:500 12.5px -apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.01em;opacity:0;animation:fade 1.2s ease 1.8s forwards;
+              background:rgba(20,22,26,.55);color:#ece9e3;border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);transition:transform .2s ease,opacity .3s ease}
+      .enter:hover{transform:translateY(-1px)}
+    </style></head><body class="aiint-hero"><div class="wrap"><canvas id="bg"></canvas><canvas id="t"></canvas><div class="sub"></div>
+    <div class="enter" id="enter" style="display:none" title="Open the landscape full screen">⤢ Step into the landscape</div>
+</div>
+    <script>
+function dustText(canvas, opts){
+  // Intro: dust drifts in and settles into the letters (spring physics).
+  // Hover: slow rings, like a stone dropped in still water, rise from a point that drifts after the pointer
+  // with a long lag. Each ring swells, travels outward through the letters and fades away; new rings follow
+  // at a calm interval while the pointer stays, and the last ones finish their journey after it leaves.
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W*dpr; canvas.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const off = document.createElement('canvas'); off.width = W; off.height = H;
+  const o = off.getContext('2d');
+  let size = opts.size; o.font = `${opts.weight||600} ${size}px ${opts.font}`;
+  while (o.measureText(opts.text).width > W*opts.maxw && size > 10){ size -= 1; o.font = `${opts.weight||600} ${size}px ${opts.font}`; }
+  o.fillStyle = '#fff'; o.textBaseline = 'middle';
+  const tw = o.measureText(opts.text).width;
+  const x0 = opts.align === 'left' ? opts.left : (W - tw)/2;
+  o.fillText(opts.text, x0, opts.cy * H);
+  const data = o.getImageData(0,0,W,H).data;
+  const pts = [];
+  for (let y=0; y<H; y+=opts.gap) for (let x=0; x<W; x+=opts.gap){ if (data[(y*W+x)*4+3] > 120) pts.push([x + (Math.random()-.5)*.5, y + (Math.random()-.5)*.5]); }
+  const P = pts.map(([tx,ty]) => {
+    const a = Math.random()*Math.PI*2, r = reduce ? 0 : (0.4 + Math.random()*0.8) * Math.max(W,H);
+    return {x: reduce ? tx : tx + Math.cos(a)*r*0.5, y: reduce ? ty : ty + Math.sin(a)*r*0.25 + H*0.3, vx:0, vy:0, tx, ty,
+            g: Math.random() < opts.goldShare, s: opts.dot*(0.7+Math.random()*0.6), d: Math.random()*40};
+  });
+  P.sort((a, b) => a.g - b.g);                    // plain dots first, gold last: two color changes per frame
+  let mx = W/2, my = H/2, cx = W/2, cy = H/2;     // pointer, and the lagged ripple source
+  let inside = false, intensity = 0, settled = reduce, frame = 0, running = false, t = 0, lastEmit = -99;
+  const A = opts.amp, K = opts.wavelen, SPEED = opts.speed, BAND = opts.band, LIFE = opts.life, EVERY = opts.every;
+  const rings = [];
+  function step(){
+    frame++; t += 1/60;
+    cx += (mx - cx)*0.022; cy += (my - cy)*0.022;                  // a long, easy lag behind the pointer
+    intensity += ((inside ? 1 : 0) - intensity) * (inside ? 0.010 : 0.006);
+    if (inside && !reduce && t - lastEmit > EVERY){ rings.push({x: cx, y: cy, born: t}); lastEmit = t; }
+    while (rings.length && t - rings[0].born > LIFE) rings.shift();
+    ctx.clearRect(0,0,W,H);
+    let moving = 0, lastG = null;
+    const calm = rings.length === 0;
+    if (calm) ctx.globalAlpha = 1;
+    for (const p of P){
+      if (frame < p.d) continue;
+      if (!settled){
+        const ax = (p.tx - p.x)*opts.spring, ay = (p.ty - p.y)*opts.spring;
+        p.vx = (p.vx + ax)*opts.damp; p.vy = (p.vy + ay)*opts.damp; p.x += p.vx; p.y += p.vy;
+        moving += Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.tx - p.x)*0.05;
+      }
+      if (calm){
+        if (p.g !== lastG){ ctx.fillStyle = p.g ? opts.gold : opts.color; lastG = p.g; }
+        ctx.fillRect(p.x, p.y, p.s, p.s);
+        continue;
+      }
+      let dx = 0, dy = 0, shade = 1;
+      for (const r of rings){
+        const age = t - r.born, rad = age*SPEED;
+        const env = Math.sin(Math.PI*Math.min(1, age/LIFE)) * (0.35 + 0.65*intensity);   // swells, then fades
+        const ex = p.x - r.x, ey = p.y - r.y, dist = Math.sqrt(ex*ex + ey*ey) + 0.001;
+        const off = dist - rad;
+        if (Math.abs(off) > BAND*3) continue;
+        const band = Math.exp(-(off*off)/(2*BAND*BAND));
+        const wave = Math.sin(off/K) * band * env;
+        dx += ex/dist * wave * A; dy += ey/dist * wave * A;
+        shade += 0.22*band*env;                                        // a faint sheen where the ring passes
+      }
+      ctx.globalAlpha = Math.max(0.45, Math.min(1, shade));
+      ctx.fillStyle = p.g ? opts.gold : opts.color;
+      ctx.fillRect(p.x + dx, p.y + dy, p.s, p.s);
+    }
+    ctx.globalAlpha = 1;
+    if (!settled && frame > 60 && moving / P.length < 0.02){ settled = true; for (const p of P){ p.x = p.tx; p.y = p.ty; } said(); }
+    if (!settled || inside || rings.length || intensity > 0.002){ requestAnimationFrame(step); } else { running = false; }
+  }
+  function kick(){ if (!running){ running = true; requestAnimationFrame(step); } }
+  let told = false;
+  function said(){ if (told) return; told = true; try { window.parent.postMessage({aiint: 'hero-settled'}, '*'); } catch (e) {} }
+  if (settled) said();
+  const at = e => { const r = canvas.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; };
+  canvas.addEventListener('mouseenter', e => { at(e); if (intensity < 0.01 && !rings.length){ cx = mx; cy = my; } if (t - lastEmit > EVERY) lastEmit = t - EVERY + 0.6; inside = true; kick(); });
+  canvas.addEventListener('mousemove', e => { at(e); inside = true; kick(); });
+  canvas.addEventListener('mouseleave', () => { inside = false; kick(); });
+  kick();
+}
+
+    const bg = document.getElementById('bg'); const ctx = bg.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio||1, 2);
+    const W = bg.clientWidth, H = bg.clientHeight; bg.width = W*dpr; bg.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let seed = 7; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+    function ridge(x, peaks){ let h = 0; for (const p of peaks){ const d = (x - p.x)/p.w; h = Math.max(h, p.h*Math.exp(-d*d) ); } return h; }
+    const PK = Array.from({length: 9}, () => ({x: rnd()*2-1, w: 0.12 + rnd()*0.25, h: 0.35 + rnd()*0.6}));
+    function height(x, z, t){
+      const far = ridge(x*1.1 + 0.15*Math.sin(z*3), PK) * (0.25 + 0.95*z);
+      const roll = 0.06*Math.sin(x*6 + z*4 + t*0.35) + 0.05*Math.sin(x*11 - z*7 - t*0.25) + 0.03*Math.sin(x*23 + z*13);
+      return far + roll*(1.1 - z);
+    }
+    function proj(x, z, h){ const s = 1/(0.55 + 2.4*z); return [W/2 + x*W*0.62*s, H*0.58 + (0.62 - h)*H*0.62*s]; }
+    function drawWire(t){
+      ctx.clearRect(0,0,W,H);
+      const g = ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#0d0f11'); g.addColorStop(1,'#141619'); ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+      const NX = 64, NZ = 30, pts = [];
+      for (let j=0;j<NZ;j++){ const z = 1 - j/(NZ-1); const row=[]; for (let i=0;i<NX;i++){ const x = -1.6 + 3.2*i/(NX-1); row.push(proj(x, z, height(x, z, t))); } pts.push(row); }
+      for (let j=0;j<NZ;j++){
+        const a = 0.10 + 0.55*(j/(NZ-1));
+        ctx.strokeStyle = `rgba(232,228,220,${a})`; ctx.lineWidth = 0.6 + 0.6*(j/(NZ-1));
+        ctx.beginPath(); for (let i=0;i<NX;i++){ const [x,y]=pts[j][i]; i?ctx.lineTo(x,y):ctx.moveTo(x,y); } ctx.stroke();
+        if (j>0){ ctx.beginPath(); for (let i=0;i<NX;i++){ const [x1,y1]=pts[j-1][i], [x2,y2]=pts[j][i]; ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); if (i<NX-1){ const [x3,y3]=pts[j][i+1]; ctx.moveTo(x1,y1); ctx.lineTo(x3,y3); } } ctx.stroke(); }
+      }
+      const fade = ctx.createLinearGradient(0,H*0.75,0,H); fade.addColorStop(0,'rgba(20,22,25,0)'); fade.addColorStop(1,'rgba(20,22,25,1)'); ctx.fillStyle = fade; ctx.fillRect(0,H*0.75,W,H*0.25);
+    }
+    let t0 = performance.now(), last = 0;
+    function loop(now){ const t = (now - t0)/1000; if (now - last > 40){ drawWire(t); last = now; } if (!reduce) requestAnimationFrame(loop); }
+    drawWire(0); if (!reduce) requestAnimationFrame(loop);
+    function enterLandscape(){
+      let rect = null;
+      try { const r = window.frameElement.getBoundingClientRect(); rect = {left: r.left, top: r.top, width: r.width, height: r.height}; } catch (e) {}
+      window.parent.postMessage({aiint: 'terrain-open', rect}, '*');
+    }
+    document.getElementById('enter').addEventListener('click', enterLandscape);
+    let rz = null, w0 = innerWidth, h0 = innerHeight;      // the title is drawn for one size: redraw it when the window changes
+    window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (Math.abs(innerWidth - w0) > 8 || Math.abs(innerHeight - h0) > 8) location.reload(); }, 250); });
+    const o = {"text": "Thoughts on AI", "font": "\"Iowan Old Style\",\"Palatino Linotype\",Palatino,Georgia,serif", "weight": 600, "size": 84, "maxw": 0.78, "align": "center", "left": 0, "cy": 0.28, "gap": 2, "dot": 1.45, "goldShare": 0.06, "color": "#f1ede5", "gold": "#d2b47c", "spring": 0.045, "damp": 0.84, "amp": 1.5, "wavelen": 6.0, "speed": 48, "band": 13, "life": 3.6, "every": 1.6};
+    const go = () => dustText(document.getElementById('t'), o);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
+    </script><script>const sub=document.querySelector('.sub');const setSub=()=>{sub.textContent=decodeURIComponent(location.hash.slice(1)||'');};setSub();addEventListener('hashchange',setSub);addEventListener('message',e=>{if(e.data&&e.data.sub!==undefined)sub.textContent=e.data.sub;});</script></body></html>

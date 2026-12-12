@@ -1,0 +1,44 @@
+{
+ "format": 1,
+ "name": "english",
+ "built_utc": "2026-12-12T09:54:50+00:00",
+ "source": {
+  "name": "Your thoughts on AI — public interview transcripts",
+  "version": "Version 1 (released 2026-12-10)",
+  "citation": "Handa, K., Carter, S., Turman, K., Zhang, M., Hong, J., Larsson, C., et al. (2026). What Half a Million People Want from AI. Anthropic. https://institute.anthropic.com/your-thoughts-on-ai/",
+  "license": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+  "source_url": "https://institute.anthropic.com/your-thoughts-on-ai/download/",
+  "terms": "Do not attempt to identify or contact participants.",
+  "raw_sha256": {
+   "transcripts.parquet": "c6a4adeccad7c77bf381f6081ddfc36222e8c66aa836340e70b9acd4529a6e70",
+   "transcripts.jsonl.zip": "2718ccd6c9d3cb48b15e22f9b19ca7c68aa46b05144bb30dce9be6a4590042e2"
+  }
+ },
+ "scope": "English-language interviews (93,372)",
+ "langs": {
+  "en": {
+   "n": 93372,
+   "nCw": 2911,
+   "text": {
+    "chunk": 128,
+    "nChunks": 730,
+    "pBytes": 117555250,
+    "aBytes": 74251638,
+    "turns": 3167274
+   },
+   "files": {
+    "index.bin": 35118493,
+    "docs.bin": 1044816,
+    "sent.bin": 8742881,
+    "globe_L1S0.json": 31161,
+    "globe_L1S1.json": 31182,
+    "globe_L0S0.json": 31080,
+    "globe_L0S1.json": 31085,
+    "measures.bin": 4541226,
+    "tags.bin": 4235389,
+    "dots.json": 136735
+   }
+  }
+ },
+ "note": "Derived data for the web version of the app. Do not attempt to identify or contact participants."
+}
